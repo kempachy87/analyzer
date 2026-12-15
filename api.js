@@ -1,31 +1,51 @@
 /**
  * Cliente para obtener datos de X desde el navegador.
  *
- * - Usa una cadena de proxies CORS públicos gratuitos (sin API key).
- * - Reintenta con retroceso exponencial ante 429 (rate limit).
- * - Respeta la cabecera Retry-After si el proxy la envía.
- * - Devuelve el HTML de syndication.twitter.com y extrae el JSON
- *   incrustado en <script id="__NEXT_DATA__">.
+ * Proxy principal: Cloudflare Worker propio del proyecto
+ *   https://x-analyzer-proxy.rainelestrada87.workers.dev/?url=<encoded target>
+ *   → IP dedicada, 100.000 peticiones/día gratis, sin API key.
  *
- * Orden de proxies:
- *   1. proxy.cors.dev        → URL: https://proxy.cors.dev/https://...
- *   2. api.allorigins.win    → URL: https://api.allorigins.win/raw?url=...
- *   3. api.codetabs.com      → URL: https://api.codetabs.com/v1/proxy?quest=...
- *   4. thingproxy.freeboard.io → URL: https://thingproxy.freeboard.io/fetch/https://...
+ * Proxies de respaldo (solo se usan si el Worker falla):
+ *   - proxy.cors.dev
+ *   - api.cors.lol
+ *   - proxy.cors.sh
+ *   - api.allorigins.win
+ *   - api.codetabs.com
+ *
+ * Incluye reintentos con retroceso exponencial ante 429 (rate limit).
  */
 const XAnalyzerAPI = (function() {
     const SYNDICATION_URL = 'https://syndication.twitter.com/srv/timeline-profile/screen-name/';
+    const WORKER_HOST     = 'https://x-analyzer-proxy.rainelestrada87.workers.dev/';
 
     /**
-     * Cada proxy define cómo construir la URL final a partir de la URL objetivo.
-     * Todos devuelven el cuerpo original (HTML) de la respuesta de X.
+     * Cadena de proxies en orden de prioridad.
+     * El primero es el Worker propio; los demás son respaldos.
+     * Cada uno sabe cómo construir la URL final a partir de la URL objetivo.
      */
     const PROXIES = [
         {
+            name: 'worker-propio',
+            build: function(target) {
+                return WORKER_HOST + '?url=' + encodeURIComponent(target);
+            }
+        },
+        {
             name: 'cors.dev',
             build: function(target) {
-                // cors.dev concatena directamente la URL objetivo tras la barra
                 return 'https://proxy.cors.dev/' + target;
+            }
+        },
+        {
+            name: 'cors.lol',
+            build: function(target) {
+                return 'https://api.cors.lol/?url=' + encodeURIComponent(target);
+            }
+        },
+        {
+            name: 'cors.sh',
+            build: function(target) {
+                return 'https://proxy.cors.sh/' + target;
             }
         },
         {
@@ -39,25 +59,15 @@ const XAnalyzerAPI = (function() {
             build: function(target) {
                 return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(target);
             }
-        },
-        {
-            name: 'thingproxy',
-            build: function(target) {
-                return 'https://thingproxy.freeboard.io/fetch/' + target;
-            }
         }
     ];
 
     /**
      * fetch con reintentos y retroceso exponencial ante 429.
-     * @param {string} url
-     * @param {object} options
-     * @param {number} maxRetries
-     * @returns {Promise<Response>}
      */
     async function fetchWithRetry(url, options, maxRetries) {
-        options     = options     || {};
-        maxRetries  = maxRetries  || 3;
+        options    = options    || {};
+        maxRetries = maxRetries || 3;
 
         var lastResponse = null;
 
@@ -69,7 +79,6 @@ const XAnalyzerAPI = (function() {
                 return response;
             }
 
-            // Calcular espera: Retry-After si existe, si no 2s, 4s, 8s (tope 8s)
             var retryAfter = response.headers.get('Retry-After');
             var waitMs;
             if (retryAfter) {
@@ -101,7 +110,7 @@ const XAnalyzerAPI = (function() {
         }
 
         var targetUrl = SYNDICATION_URL + encodeURIComponent(username) + '?showReplies=false';
-        var lastError = '(sin intentos)';
+        var errors    = [];
 
         for (var i = 0; i < PROXIES.length; i++) {
             var proxy    = PROXIES[i];
@@ -111,14 +120,14 @@ const XAnalyzerAPI = (function() {
                 var response = await fetchWithRetry(proxyUrl, { method: 'GET' }, 3);
 
                 if (!response || !response.ok) {
-                    lastError = proxy.name + ': HTTP ' + (response ? response.status : '???');
-                    continue; // probar el siguiente proxy
+                    errors.push(proxy.name + ': HTTP ' + (response ? response.status : '???'));
+                    continue;
                 }
 
                 var html = await response.text();
                 if (!html || html.length < 100) {
-                    lastError = proxy.name + ': respuesta vacía o demasiado pequeña (' +
-                                (html ? html.length : 0) + ' bytes)';
+                    errors.push(proxy.name + ': respuesta vacía (' +
+                                (html ? html.length : 0) + ' bytes)');
                     continue;
                 }
 
@@ -127,8 +136,7 @@ const XAnalyzerAPI = (function() {
                     /<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/
                 );
                 if (!nextDataMatch) {
-                    lastError = proxy.name + ': HTML sin __NEXT_DATA__ (X puede estar ' +
-                                'devolviendo una página de error o challenge)';
+                    errors.push(proxy.name + ': HTML sin __NEXT_DATA__');
                     continue;
                 }
 
@@ -136,14 +144,13 @@ const XAnalyzerAPI = (function() {
                 try {
                     data = JSON.parse(nextDataMatch[1]);
                 } catch (parseErr) {
-                    lastError = proxy.name + ': JSON inválido en __NEXT_DATA__ (' +
-                                parseErr.message + ')';
+                    errors.push(proxy.name + ': JSON inválido (' + parseErr.message + ')');
                     continue;
                 }
 
                 var entries = extractEntries(data);
                 if (!entries || entries.length === 0) {
-                    lastError = proxy.name + ': JSON válido pero sin entradas de timeline';
+                    errors.push(proxy.name + ': JSON sin entradas de timeline');
                     continue;
                 }
 
@@ -156,24 +163,28 @@ const XAnalyzerAPI = (function() {
                     .filter(function(t) { return t && t.tweet_id; });
 
                 if (tweets.length === 0) {
-                    lastError = proxy.name + ': ' + entries.length +
-                                ' entradas encontradas pero 0 tweets parseados';
+                    errors.push(proxy.name + ': 0 tweets parseados de ' +
+                                entries.length + ' entradas');
                     continue;
                 }
 
-                // Éxito
+                // Éxito: si no fue el primero, avisar en consola
+                if (i > 0) {
+                    console.info('[X Analyzer] Datos obtenidos vía proxy de respaldo: ' + proxy.name);
+                }
                 return { username: username, tweets: tweets };
 
             } catch (err) {
-                // Error de red, timeout, CORS, etc.
-                lastError = proxy.name + ': ' + (err && err.message ? err.message : String(err));
+                errors.push(proxy.name + ': ' +
+                            (err && err.message ? err.message : String(err)));
             }
         }
 
+        // Todos los proxies fallaron
         return {
             username: username,
             tweets:   [],
-            error:    'No se pudieron obtener datos. Último error: ' + lastError
+            error:    'No se pudieron obtener datos. Detalles: ' + errors.join(' | ')
         };
     }
 
