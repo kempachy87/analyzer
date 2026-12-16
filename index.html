@@ -31,7 +31,7 @@
   <form id="form">
     <div>
       <label for="username">Usuario (sin @)</label>
-      <input id="username" type="text" required value="XDevelopers" autocomplete="off">
+      <input id="username" type="text" required value="RainelEstrada87" autocomplete="off">
     </div>
     <div>
       <label for="startDate">Desde</label>
@@ -47,7 +47,7 @@
   <div id="resultado"></div>
 
   <script>
-    // ⚠️ Cambia esta URL por la de tu Worker de Cloudflare
+    // ⚠️ Tu Worker de Cloudflare
     const PROXY_URL = "https://x-analyzer-proxy.rainelestrada87.workers.dev";
 
     // Fechas por defecto: últimos 7 días
@@ -91,18 +91,23 @@
         <div class="card">
           <h2>Resumen de @${escapeHtml(data.username)}</h2>
           <p><strong>Posts encontrados:</strong> ${data.total}</p>
-          <p><strong>Likes:</strong> ${data.totalLikes} · <strong>Retweets:</strong> ${data.totalRetweets}
-             · <strong>Respuestas:</strong> ${data.totalReplies} · <strong>Citas:</strong> ${data.totalQuotes}</p>
+          <p><strong>Fuente:</strong> ${escapeHtml(data.source || 'desconocida')}</p>
+          <p style="font-size:0.9rem;color:#666;">
+            Likes, retweets, respuestas y citas no están disponibles con la fuente gratuita actual.
+          </p>
         </div>
       `;
 
-      const lista = data.tweets.map(t => `
-        <div class="tweet">
-          <small>${new Date(t.date).toLocaleString()}</small>
-          <p>${escapeHtml(t.text)}</p>
-          ${t.link ? `<a href="${t.link}" target="_blank" rel="noopener">Ver en X</a>` : ''}
-        </div>
-      `).join('');
+      const lista = data.tweets.map(t => {
+        const xLink = t.link ? t.link.replace(/https?:\/\/[^/]+/, 'https://x.com') : '';
+        return `
+          <div class="tweet">
+            <small>${new Date(t.date).toLocaleString()}</small>
+            <p>${escapeHtml(t.text)}</p>
+            ${xLink ? `<a href="${xLink}" target="_blank" rel="noopener">Ver en X</a>` : ''}
+          </div>
+        `;
+      }).join('');
 
       resultado.innerHTML = resumen + `<div class="card"><h2>Posts</h2>${lista}</div>`;
     }
