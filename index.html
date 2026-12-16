@@ -1,80 +1,115 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <title>Consultor de Posts de X</title>
-    <style>
-        body { font-family: sans-serif; max-width: 700px; margin: 2rem auto; padding: 1rem; }
-        input, button { padding: 0.5rem; margin: 0.25rem; font-size: 1rem; }
-        #resultado { margin-top: 2rem; white-space: pre-wrap; background: #f4f4f4; padding: 1rem; border-radius: 8px; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consultor de Posts de X</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { margin-bottom: 0.25rem; }
+    p.sub { color: #555; margin-top: 0; }
+    form { display: grid; gap: 0.75rem; grid-template-columns: 1fr 1fr; }
+    form label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 0.25rem; }
+    form input { width: 100%; padding: 0.5rem; box-sizing: border-box; font-size: 1rem; border: 1px solid #ccc; border-radius: 6px; }
+    form button { grid-column: 1 / -1; padding: 0.75rem; font-size: 1rem; cursor: pointer; border: 0; border-radius: 6px; background: #1d9bf0; color: white; font-weight: 600; }
+    form button:hover { background: #1a8cd8; }
+    #resultado { margin-top: 2rem; }
+    .card { background: #f6f8fa; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+    .card h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+    .tweet { border-top: 1px solid #ddd; padding: 0.75rem 0; }
+    .tweet:first-of-type { border-top: 0; }
+    .tweet small { color: #666; display: block; margin-bottom: 0.25rem; }
+    .tweet a { color: #1d9bf0; text-decoration: none; }
+    .error { color: #b00020; font-weight: 600; }
+    .loading { color: #666; }
+  </style>
 </head>
 <body>
-    <h1>Consultor de Posts de X</h1>
-    <p>Introduce un usuario y un rango de fechas para ver sus posts y su resumen de interacciones.</p>
+  <h1>Consultor de Posts de X</h1>
+  <p class="sub">Introduce un usuario y un rango de fechas.</p>
 
+  <form id="form">
     <div>
-        <input type="text" id="username" placeholder="Usuario de X (sin @)" value="XDevelopers">
-        <input type="date" id="startDate">
-        <input type="date" id="endDate">
-        <button onclick="consultar()">Consultar</button>
+      <label for="username">Usuario (sin @)</label>
+      <input id="username" type="text" required value="XDevelopers" autocomplete="off">
     </div>
+    <div>
+      <label for="startDate">Desde</label>
+      <input id="startDate" type="date" required>
+    </div>
+    <div style="grid-column: 1 / -1;">
+      <label for="endDate">Hasta</label>
+      <input id="endDate" type="date" required>
+    </div>
+    <button type="submit">Consultar</button>
+  </form>
 
-    <div id="resultado"></div>
+  <div id="resultado"></div>
 
-    <script>
-        // La URL de tu proxy de Cloudflare (cámbiala por la tuya)
-        const PROXY_URL = "https://x-analyzer-proxy.rainelestrada87.workers.dev/";
+  <script>
+    // ⚠️ Cambia esta URL por la de tu Worker de Cloudflare
+    const PROXY_URL = "https://x-analyzer-proxy.rainelestrada87.workers.dev";
 
-        async function consultar() {
-            const username = document.getElementById('username').value.replace('@', '');
-            const startDate = document.getElementById('startDate').value;
-            const endDate = document.getElementById('endDate').value;
-            const resultadoDiv = document.getElementById('resultado');
-            resultadoDiv.textContent = "Cargando...";
+    // Fechas por defecto: últimos 7 días
+    (function initDates() {
+      const end = new Date();
+      const start = new Date();
+      start.setDate(end.getDate() - 7);
+      const fmt = d => d.toISOString().slice(0, 10);
+      document.getElementById('endDate').value = fmt(end);
+      document.getElementById('startDate').value = fmt(start);
+    })();
 
-            try {
-                // 1. Obtener el ID numérico del usuario
-                const userRes = await fetch(`${PROXY_URL}/2/users/by/username/${username}`);
-                if (!userRes.ok) throw new Error('Usuario no encontrado');
-                const userData = await userRes.json();
-                const userId = userData.data.id;
+    document.getElementById('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim().replace(/^@/, '');
+      const start = document.getElementById('startDate').value;
+      const end = document.getElementById('endDate').value;
+      const resultado = document.getElementById('resultado');
+      resultado.innerHTML = '<p class="loading">Cargando…</p>';
 
-                // 2. Obtener los posts en el rango de fechas con sus métricas
-                const tweetsUrl = `${PROXY_URL}/2/users/${userId}/tweets?start_time=${startDate}T00:00:00Z&end_time=${endDate}T23:59:59Z&tweet.fields=public_metrics,created_at&max_results=100`;
-                const tweetsRes = await fetch(tweetsUrl);
-                const tweetsData = await tweetsRes.json();
+      try {
+        const url = `${PROXY_URL}/api/tweets?username=${encodeURIComponent(username)}&start=${start}&end=${end}`;
+        const res = await fetch(url);
+        const text = await res.text();
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+        const data = JSON.parse(text);
+        render(data);
+      } catch (err) {
+        resultado.innerHTML = `<p class="error">Error: ${err.message}</p>`;
+      }
+    });
 
-                if (!tweetsData.data) {
-                    resultadoDiv.textContent = "No se encontraron posts en ese rango.";
-                    return;
-                }
+    function render(data) {
+      const resultado = document.getElementById('resultado');
+      if (!data.tweets || data.tweets.length === 0) {
+        resultado.innerHTML = '<p>No se encontraron posts en ese rango de fechas.</p>';
+        return;
+      }
 
-                // 3. Procesar y sumar las métricas
-                let totalLikes = 0, totalRetweets = 0, totalReplies = 0, totalQuotes = 0;
-                tweetsData.data.forEach(tweet => {
-                    const metrics = tweet.public_metrics;
-                    totalLikes += metrics.like_count || 0;
-                    totalRetweets += metrics.retweet_count || 0;
-                    totalReplies += metrics.reply_count || 0;
-                    totalQuotes += metrics.quote_count || 0;
-                });
+      const resumen = `
+        <div class="card">
+          <h2>Resumen de @${escapeHtml(data.username)}</h2>
+          <p><strong>Posts encontrados:</strong> ${data.total}</p>
+          <p><strong>Likes:</strong> ${data.totalLikes} · <strong>Retweets:</strong> ${data.totalRetweets}
+             · <strong>Respuestas:</strong> ${data.totalReplies} · <strong>Citas:</strong> ${data.totalQuotes}</p>
+        </div>
+      `;
 
-                // 4. Mostrar el resumen
-                resultadoDiv.textContent = `
-                    Usuario: @${username}
-                    Posts encontrados: ${tweetsData.data.length}
-                    --- Resumen de Interacciones ---
-                    Likes totales: ${totalLikes}
-                    Retweets totales: ${totalRetweets}
-                    Respuestas totales: ${totalReplies}
-                    Citas totales: ${totalQuotes}
-                `;
+      const lista = data.tweets.map(t => `
+        <div class="tweet">
+          <small>${new Date(t.date).toLocaleString()}</small>
+          <p>${escapeHtml(t.text)}</p>
+          ${t.link ? `<a href="${t.link}" target="_blank" rel="noopener">Ver en X</a>` : ''}
+        </div>
+      `).join('');
 
-            } catch (error) {
-                resultadoDiv.textContent = "Error: " + error.message;
-            }
-        }
-    </script>
+      resultado.innerHTML = resumen + `<div class="card"><h2>Posts</h2>${lista}</div>`;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+  </script>
 </body>
 </html>
