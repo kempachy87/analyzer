@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Consultor de Posts de X</title>
+    <style>
+        body { font-family: sans-serif; max-width: 700px; margin: 2rem auto; padding: 1rem; }
+        input, button { padding: 0.5rem; margin: 0.25rem; font-size: 1rem; }
+        #resultado { margin-top: 2rem; white-space: pre-wrap; background: #f4f4f4; padding: 1rem; border-radius: 8px; }
+    </style>
+</head>
+<body>
+    <h1>Consultor de Posts de X</h1>
+    <p>Introduce un usuario y un rango de fechas para ver sus posts y su resumen de interacciones.</p>
+
+    <div>
+        <input type="text" id="username" placeholder="Usuario de X (sin @)" value="XDevelopers">
+        <input type="date" id="startDate">
+        <input type="date" id="endDate">
+        <button onclick="consultar()">Consultar</button>
+    </div>
+
+    <div id="resultado"></div>
+
+    <script>
+        // La URL de tu proxy de Cloudflare (cámbiala por la tuya)
+        const PROXY_URL = "https://x-analyzer-proxy.rainelestrada87.workers.dev/";
+
+        async function consultar() {
+            const username = document.getElementById('username').value.replace('@', '');
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const resultadoDiv = document.getElementById('resultado');
+            resultadoDiv.textContent = "Cargando...";
+
+            try {
+                // 1. Obtener el ID numérico del usuario
+                const userRes = await fetch(`${PROXY_URL}/2/users/by/username/${username}`);
+                if (!userRes.ok) throw new Error('Usuario no encontrado');
+                const userData = await userRes.json();
+                const userId = userData.data.id;
+
+                // 2. Obtener los posts en el rango de fechas con sus métricas
+                const tweetsUrl = `${PROXY_URL}/2/users/${userId}/tweets?start_time=${startDate}T00:00:00Z&end_time=${endDate}T23:59:59Z&tweet.fields=public_metrics,created_at&max_results=100`;
+                const tweetsRes = await fetch(tweetsUrl);
+                const tweetsData = await tweetsRes.json();
+
+                if (!tweetsData.data) {
+                    resultadoDiv.textContent = "No se encontraron posts en ese rango.";
+                    return;
+                }
+
+                // 3. Procesar y sumar las métricas
+                let totalLikes = 0, totalRetweets = 0, totalReplies = 0, totalQuotes = 0;
+                tweetsData.data.forEach(tweet => {
+                    const metrics = tweet.public_metrics;
+                    totalLikes += metrics.like_count || 0;
+                    totalRetweets += metrics.retweet_count || 0;
+                    totalReplies += metrics.reply_count || 0;
+                    totalQuotes += metrics.quote_count || 0;
+                });
+
+                // 4. Mostrar el resumen
+                resultadoDiv.textContent = `
+                    Usuario: @${username}
+                    Posts encontrados: ${tweetsData.data.length}
+                    --- Resumen de Interacciones ---
+                    Likes totales: ${totalLikes}
+                    Retweets totales: ${totalRetweets}
+                    Respuestas totales: ${totalReplies}
+                    Citas totales: ${totalQuotes}
+                `;
+
+            } catch (error) {
+                resultadoDiv.textContent = "Error: " + error.message;
+            }
+        }
+    </script>
+</body>
+</html>
