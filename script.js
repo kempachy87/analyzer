@@ -1,7 +1,7 @@
 /* ------------------------------------------------------------------
  *  CONFIGURACIÓN — cambia esto por la URL de tu Worker de Cloudflare
  * ------------------------------------------------------------------ */
-const WORKER_URL = "https://tu-worker.tu-usuario.workers.dev";
+const WORKER_URL = "https://x-analyzer-proxy.rainelestrada87.workers.dev/";
 
 /* ------------------------------------------------------------------ */
 
