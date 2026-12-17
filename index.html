@@ -2,302 +2,78 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dashboard de Actividad en X</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      max-width: 900px;
-      margin: 0 auto;
-      padding: 2rem 1rem;
-      color: #0f1419;
-      background: #fff;
-    }
-    h1 { font-size: 1.75rem; margin: 0 0 0.25rem; }
-    .sub { color: #536471; margin: 0 0 1.5rem; }
-
-    /* Buscador */
-    .search-box {
-      display: flex;
-      gap: 0.5rem;
-      margin-bottom: 2rem;
-      flex-wrap: wrap;
-    }
-    .search-box input {
-      flex: 1;
-      min-width: 200px;
-      padding: 0.75rem 1rem;
-      font-size: 1rem;
-      border: 1px solid #cfd9de;
-      border-radius: 9999px;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-    .search-box input:focus { border-color: #1d9bf0; }
-    .search-box button {
-      padding: 0.75rem 1.5rem;
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-      border: 0;
-      border-radius: 9999px;
-      background: #1d9bf0;
-      color: #fff;
-      transition: background 0.2s;
-    }
-    .search-box button:hover { background: #1a8cd8; }
-    .search-box button:disabled { background: #cfd9de; cursor: not-allowed; }
-
-    /* Dashboard */
-    .dashboard { display: grid; gap: 1rem; }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 1rem;
-    }
-    .kpi {
-      background: #f7f9f9;
-      border-radius: 12px;
-      padding: 1.25rem;
-      text-align: center;
-      border: 1px solid #eff3f4;
-    }
-    .kpi-value {
-      font-size: 2rem;
-      font-weight: 700;
-      color: #0f1419;
-      line-height: 1;
-    }
-    .kpi-label {
-      font-size: 0.8rem;
-      color: #536471;
-      margin-top: 0.5rem;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-    }
-
-    .chart-card {
-      background: #fff;
-      border: 1px solid #eff3f4;
-      border-radius: 12px;
-      padding: 1.5rem;
-    }
-    .chart-card h2 {
-      font-size: 1.1rem;
-      margin: 0 0 1rem;
-      color: #0f1419;
-    }
-
-    /* Gráfico de barras */
-    .bars {
-      display: flex;
-      align-items: flex-end;
-      gap: 0.5rem;
-      height: 220px;
-      padding: 0 0.25rem;
-    }
-    .bar-col {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-end;
-      min-width: 0;
-    }
-    .bar-value {
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: #1d9bf0;
-      margin-bottom: 0.25rem;
-    }
-    .bar-wrapper {
-      width: 100%;
-      height: 150px;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-    }
-    .bar {
-      width: 100%;
-      max-width: 48px;
-      background: linear-gradient(180deg, #1d9bf0 0%, #1a8cd8 100%);
-      border-radius: 6px 6px 0 0;
-      min-height: 4px;
-      transition: height 0.5s ease;
-    }
-    .bar-label {
-      font-size: 0.72rem;
-      color: #536471;
-      margin-top: 0.5rem;
-      text-align: center;
-      white-space: nowrap;
-    }
-
-    .empty, .error, .loading {
-      text-align: center;
-      padding: 2rem;
-      color: #536471;
-    }
-    .error { color: #f4212e; font-weight: 600; }
-
-    .footer-note {
-      font-size: 0.8rem;
-      color: #536471;
-      text-align: center;
-      margin-top: 0.5rem;
-    }
-
-    @media (max-width: 500px) {
-      .bar-label { font-size: 0.6rem; }
-      .kpi-value { font-size: 1.5rem; }
-      .bars { height: 180px; }
-      .bar-wrapper { height: 120px; }
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Actividad reciente en X</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>📊 Dashboard de Actividad en X</h1>
-  <p class="sub">Resumen cuantitativo de posts por día para un usuario.</p>
+  <header>
+    <h1>Actividad reciente en X</h1>
+    <p>Introduce un usuario para ver sus estadísticas recientes</p>
+  </header>
 
-  <form class="search-box" id="form">
-    <input id="username" type="text" required value="RainelEstrada87"
-           placeholder="Usuario de X (sin @)" autocomplete="off">
-    <button type="submit" id="btn">Analizar</button>
-  </form>
+  <section class="search-panel">
+    <form id="search-form">
+      <span class="at">@</span>
+      <input
+        type="text"
+        id="username-input"
+        placeholder="usuario"
+        autocomplete="off"
+        spellcheck="false"
+        required
+      >
+      <button type="submit" id="search-btn">Buscar</button>
+    </form>
+    <p id="status" class="status"></p>
+  </section>
 
-  <div id="resultado"></div>
+  <section id="results" hidden>
+    <section class="stats-grid">
+      <div class="stat-card">
+        <h3>Total de tweets</h3>
+        <p id="total-tweets">—</p>
+      </div>
+      <div class="stat-card">
+        <h3>Media de likes</h3>
+        <p id="avg-likes">—</p>
+      </div>
+      <div class="stat-card">
+        <h3>Media de retweets</h3>
+        <p id="avg-retweets">—</p>
+      </div>
+      <div class="stat-card">
+        <h3>Engagement rate</h3>
+        <p id="engagement-rate">—</p>
+      </div>
+      <div class="stat-card">
+        <h3>Frecuencia diaria</h3>
+        <p id="posting-freq">—</p>
+      </div>
+      <div class="stat-card">
+        <h3>Seguidores</h3>
+        <p id="followers">—</p>
+      </div>
+    </section>
 
-  <script>
-    const PROXY_URL = "https://x-analyzer-proxy.rainelestrada87.workers.dev";
-    const btn = document.getElementById('btn');
-    const resultado = document.getElementById('resultado');
+    <section class="charts">
+      <div class="chart-container">
+        <h3>Evolución de likes y retweets</h3>
+        <canvas id="timelineChart"></canvas>
+      </div>
+      <div class="chart-container">
+        <h3>Top hashtags</h3>
+        <canvas id="hashtagChart"></canvas>
+      </div>
+    </section>
 
-    document.getElementById('form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const username = document.getElementById('username').value.trim().replace(/^@/, '');
-      if (!username) return;
+    <section class="tweets-list">
+      <h2>Últimos tweets</h2>
+      <div id="tweets-container"></div>
+    </section>
+  </section>
 
-      btn.disabled = true;
-      btn.textContent = 'Cargando…';
-      resultado.innerHTML = '<p class="loading">Obteniendo datos…</p>';
-
-      try {
-        // Sin start/end: el Worker devuelve todos los posts recientes disponibles
-        const url = `${PROXY_URL}/api/tweets?username=${encodeURIComponent(username)}`;
-        const res = await fetch(url);
-        const text = await res.text();
-        if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
-        const data = JSON.parse(text);
-        renderDashboard(data);
-      } catch (err) {
-        resultado.innerHTML = `<p class="error">Error: ${escapeHtml(err.message)}</p>`;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Analizar';
-      }
-    });
-
-    function renderDashboard(data) {
-      if (!data.tweets || data.tweets.length === 0) {
-        resultado.innerHTML = '<p class="empty">No se encontraron posts para este usuario.</p>';
-        return;
-      }
-
-      // Agrupar posts por día (YYYY-MM-DD)
-      const porDia = {};
-      data.tweets.forEach(t => {
-        const d = new Date(t.date);
-        if (isNaN(d)) return;
-        const key = d.toISOString().slice(0, 10);
-        porDia[key] = (porDia[key] || 0) + 1;
-      });
-
-      const dias = Object.keys(porDia).sort(); // cronológico ascendente
-      const total = data.tweets.length;
-      const maxCount = Math.max(...Object.values(porDia));
-      const diaTop = dias.reduce((a, b) => porDia[a] >= porDia[b] ? a : b);
-      const promedio = dias.length ? (total / dias.length).toFixed(1) : '0';
-
-      // ---------- KPIs ----------
-      const kpis = `
-        <div class="kpi-grid">
-          <div class="kpi">
-            <div class="kpi-value">${total}</div>
-            <div class="kpi-label">Posts totales</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-value">${dias.length}</div>
-            <div class="kpi-label">Días con actividad</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-value">${promedio}</div>
-            <div class="kpi-label">Promedio / día</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-value">${maxCount}</div>
-            <div class="kpi-label">Máx. en un día</div>
-          </div>
-        </div>
-      `;
-
-      // ---------- Gráfico de barras ----------
-      const barras = dias.map(dia => {
-        const count = porDia[dia];
-        const alturaPct = maxCount > 0 ? (count / maxCount) * 100 : 0;
-        const [y, m, d] = dia.split('-');
-        return `
-          <div class="bar-col" title="${dia}: ${count} post(s)">
-            <div class="bar-value">${count}</div>
-            <div class="bar-wrapper">
-              <div class="bar" style="height:${alturaPct}%"></div>
-            </div>
-            <div class="bar-label">${d}/${m}</div>
-          </div>
-        `;
-      }).join('');
-
-      const chart = `
-        <div class="chart-card">
-          <h2>Posts por día</h2>
-          <div class="bars">${barras}</div>
-        </div>
-      `;
-
-      // ---------- Día más activo ----------
-      const topInfo = `
-        <div class="chart-card">
-          <h2>Día más activo</h2>
-          <p style="margin:0;font-size:1rem;">
-            <strong>${formatFecha(diaTop)}</strong> con
-            <strong>${porDia[diaTop]}</strong> post(s).
-          </p>
-        </div>
-      `;
-
-      resultado.innerHTML = `
-        <div class="dashboard">
-          ${kpis}
-          ${chart}
-          ${topInfo}
-          <p class="footer-note">
-            Fuente: ${escapeHtml(data.source || 'desconocida')} ·
-            Mostrando los posts recientes disponibles (últimos ~20).
-          </p>
-        </div>
-      `;
-    }
-
-    function formatFecha(iso) {
-      const [y, m, d] = iso.split('-');
-      return `${d}/${m}/${y}`;
-    }
-
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, c =>
-        ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-    }
-  </script>
+  <script src="script.js"></script>
 </body>
 </html>
