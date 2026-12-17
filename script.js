@@ -1,27 +1,14 @@
 /* ------------------------------------------------------------------
- *  CONFIGURACIÓN — URL real de tu Worker de Cloudflare
+ *  CONFIGURACIÓN
  * ------------------------------------------------------------------ */
 const WORKER_URL = "https://x-analyzer-proxy.rainelestrada87.workers.dev";
-
-/* ------------------------------------------------------------------
- *  Estado de los gráficos
- * ------------------------------------------------------------------ */
-let dailyChart = null;
-let weekdayChart = null;
-let hourChart = null;
-let hashtagChart = null;
-let mediaChart = null;
 
 /* ------------------------------------------------------------------
  *  Utilidades
  * ------------------------------------------------------------------ */
 function escapeHtml(texto) {
   return String(texto).replace(/[&<>"']/g, (c) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
 }
 
@@ -55,14 +42,10 @@ async function search(handle) {
     const data = await res.json().catch(() => null);
 
     if (!res.ok || !data) {
-      const msg = data?.message || data?.error || `HTTP ${res.status}`;
-      throw new Error(msg);
+      throw new Error(data?.message || data?.error || `HTTP ${res.status}`);
     }
-
     if (!data.tweets || data.tweets.length === 0) {
-      throw new Error(
-        "No se encontraron tweets. El usuario puede no existir, ser privado, o ambas fuentes fallaron."
-      );
+      throw new Error("No se encontraron tweets para este usuario.");
     }
 
     render(data);
@@ -70,74 +53,49 @@ async function search(handle) {
     localStorage.setItem("x-activity:last-handle", handle);
   } catch (err) {
     console.error(err);
-    setStatus("Error: " + (err.message || "no se pudo obtener la información."), true);
+    setStatus("Error: " + (err.message || "desconocido"), true);
   } finally {
     btn.disabled = false;
   }
 }
 
 /* ------------------------------------------------------------------
- *  Cálculo de series para las gráficas
+ *  Cálculos
  * ------------------------------------------------------------------ */
-
-function buildDailySeries(tweets, daysBack = 30) {
-  const dailyMap = new Map();
+function buildDailyMap(tweets) {
+  const map = new Map();
   for (const t of tweets) {
     if (!t.created_at) continue;
-    const day = t.created_at.slice(0, 10); // UTC
-    dailyMap.set(day, (dailyMap.get(day) || 0) + 1);
+    const day = t.created_at.slice(0, 10);
+    map.set(day, (map.get(day) || 0) + 1);
   }
+  return map;
+}
 
+function getHeatmapCells(tweets, daysBack = 30) {
+  const map = buildDailyMap(tweets);
   const maxTs = tweets.reduce((m, t) => Math.max(m, t.timestamp || 0), 0);
-  if (!maxTs) return { labels: [], data: [] };
-
   const endDate = new Date(maxTs);
-  const labels = [];
-  const data = [];
+  const cells = [];
+  let maxCount = 0;
 
   for (let i = daysBack - 1; i >= 0; i--) {
-    const d = new Date(endDate.getTime() - i * 24 * 60 * 60 * 1000);
+    const d = new Date(endDate.getTime() - i * 86400000);
     const key = d.toISOString().slice(0, 10);
-    labels.push(`${d.getUTCDate()}/${d.getUTCMonth() + 1}`);
-    data.push(dailyMap.get(key) || 0);
+    const count = map.get(key) || 0;
+    maxCount = Math.max(maxCount, count);
+    cells.push({ date: d, key, count });
   }
-
-  return { labels, data };
+  return { cells, maxCount };
 }
 
-function buildWeekdaySeries(tweets) {
-  const counts = [0, 0, 0, 0, 0, 0, 0];
-  for (const t of tweets) {
-    if (!t.created_at) continue;
-    const d = new Date(t.created_at);
-    const idx = (d.getUTCDay() + 6) % 7; // 0=Lunes … 6=Domingo
-    counts[idx]++;
-  }
-  return {
-    labels: ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"],
-    data: counts,
-  };
-}
-
-function buildHourSeries(tweets) {
-  const counts = new Array(24).fill(0);
-  for (const t of tweets) {
-    if (!t.created_at) continue;
-    counts[new Date(t.created_at).getUTCHours()]++;
-  }
-  return {
-    labels: Array.from({ length: 24 }, (_, i) => `${i}`),
-    data: counts,
-  };
-}
-
-function buildMediaSplit(tweets) {
-  let media = 0, text = 0;
-  for (const t of tweets) {
-    if (t.has_media) media++;
-    else text++;
-  }
-  return { media, text };
+function levelFor(count, maxCount) {
+  if (count <= 0 || maxCount <= 0) return 0;
+  const r = count / maxCount;
+  if (r >= 1) return 4;
+  if (r >= 0.7) return 3;
+  if (r >= 0.4) return 2;
+  return 1;
 }
 
 /* ------------------------------------------------------------------
@@ -145,239 +103,163 @@ function buildMediaSplit(tweets) {
  * ------------------------------------------------------------------ */
 function render(data) {
   document.getElementById("results").hidden = false;
+  const { stats, tweets, source, user, username } = data;
 
-  const { stats, tweets, source, user } = data;
+  /* ---------- Source info ---------- */
+  const parts = [];
+  if (source === "nitter") parts.push("⚠️ Datos desde Nitter (respaldo)");
+  else if (source === "fxtwitter") parts.push("Fuente: FxTwitter API");
+  else parts.push("Fuente: " + source);
+  parts.push("@" + (user?.screen_name || username));
+  document.getElementById("source-info").textContent = parts.join(" · ");
 
-  /* ---------- Aviso de fuente ---------- */
-  const sourceEl = document.getElementById("source-info");
-  const info = [];
-  if (source === "nitter") {
-    info.push("⚠️ Datos obtenidos desde Nitter (respaldo)");
-  } else if (source === "fxtwitter") {
-    info.push("Fuente: FxTwitter API");
+  /* ---------- KPI: seguidores ---------- */
+  document.getElementById("kpi-followers").textContent =
+    stats.followers > 0 ? formatNumber(stats.followers) : "—";
+  document.getElementById("kpi-handle").textContent =
+    "@" + (user?.screen_name || username);
+
+  const avatarEl = document.getElementById("kpi-avatar");
+  if (user?.avatar) {
+    avatarEl.innerHTML = `<img src="${escapeHtml(user.avatar)}" alt="">`;
+    avatarEl.querySelector("img").onerror = function () {
+      this.parentElement.textContent = "👥";
+    };
   } else {
-    info.push("Fuente: " + source);
+    avatarEl.textContent = "👥";
   }
-  if (user?.screen_name) {
-    info.push(`@${user.screen_name}`);
-    if (user.followers > 0) {
-      info.push(`${user.followers.toLocaleString("es-ES")} seguidores`);
-    }
-  }
-  sourceEl.textContent = info.join(" · ");
 
-  /* ---------- Series ---------- */
-  const daily = buildDailySeries(tweets, 30);
-  const weekday = buildWeekdaySeries(tweets);
-  const hour = buildHourSeries(tweets);
-  const mediaSplit = buildMediaSplit(tweets);
-
-  /* ---------- Tarjetas ---------- */
-  document.getElementById("total-tweets").textContent =
+  /* ---------- KPI: otros ---------- */
+  document.getElementById("kpi-total").textContent =
     formatNumber(stats.total_tweets);
 
-  document.getElementById("posting-freq").textContent =
+  document.getElementById("kpi-freq").textContent =
     stats.posting_frequency_per_day !== null
-      ? stats.posting_frequency_per_day + " / día"
+      ? stats.posting_frequency_per_day + "/día"
       : "—";
 
-  let maxDay = 0, maxDayIdx = -1;
-  daily.data.forEach((v, i) => {
-    if (v > maxDay) { maxDay = v; maxDayIdx = i; }
-  });
-  document.getElementById("most-active-day").textContent =
-    maxDayIdx >= 0 && maxDay > 0 ? daily.labels[maxDayIdx] : "—";
+  /* ---------- Heatmap ---------- */
+  const { cells, maxCount } = getHeatmapCells(tweets, 30);
+  document.getElementById("heatmap").innerHTML = cells
+    .map((c) => {
+      const lv = levelFor(c.count, maxCount);
+      const title = `${c.key} · ${c.count} post${c.count === 1 ? "" : "s"}`;
+      return `<div class="hm-cell level-${lv}" title="${title}">${c.date.getUTCDate()}</div>`;
+    })
+    .join("");
 
-  let maxHour = 0, maxHourIdx = -1;
-  hour.data.forEach((v, i) => {
-    if (v > maxHour) { maxHour = v; maxHourIdx = i; }
-  });
-  document.getElementById("most-active-hour").textContent =
-    maxHourIdx >= 0 && maxHour > 0
-      ? `${String(maxHourIdx).padStart(2, "0")}:00`
-      : "—";
-
-  /* ---------- Gráfico: posts por día ---------- */
-  if (dailyChart) dailyChart.destroy();
-  dailyChart = new Chart(document.getElementById("dailyChart"), {
-    type: "bar",
-    data: {
-      labels: daily.labels,
-      datasets: [
-        {
-          label: "Posts",
-          data: daily.data,
-          backgroundColor: "#1da1f2",
-          borderRadius: 4,
-          maxBarThickness: 18,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            title: (items) => `Día ${items[0].label}`,
-            label: (ctx) => `${ctx.parsed.y} post${ctx.parsed.y === 1 ? "" : "s"}`,
-          },
-        },
-      },
-      scales: {
-        y: {
-          beginAtZero: true,
-          ticks: { precision: 0 },
-          title: { display: true, text: "Posts" },
-        },
-        x: {
-          ticks: { maxTicksLimit: 10, maxRotation: 0, autoSkip: true },
-        },
-      },
-    },
-  });
-
-  /* ---------- Gráfico: día de la semana ---------- */
-  if (weekdayChart) weekdayChart.destroy();
-  weekdayChart = new Chart(document.getElementById("weekdayChart"), {
-    type: "bar",
-    data: {
-      labels: weekday.labels,
-      datasets: [
-        {
-          label: "Posts",
-          data: weekday.data,
-          backgroundColor: "#17bf63",
-          borderRadius: 4,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        y: {
-          beginAtZero: true,
-          ticks: { precision: 0 },
-          title: { display: true, text: "Posts" },
-        },
-      },
-    },
-  });
-
-  /* ---------- Gráfico: hora del día ---------- */
-  if (hourChart) hourChart.destroy();
-  hourChart = new Chart(document.getElementById("hourChart"), {
-    type: "bar",
-    data: {
-      labels: hour.labels,
-      datasets: [
-        {
-          label: "Posts",
-          data: hour.data,
-          backgroundColor: "#f45d22",
-          borderRadius: 3,
-          maxBarThickness: 14,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        y: {
-          beginAtZero: true,
-          ticks: { precision: 0 },
-          title: { display: true, text: "Posts" },
-        },
-        x: {
-          ticks: { maxTicksLimit: 12, maxRotation: 0, autoSkip: true },
-          title: { display: true, text: "Hora (UTC)" },
-        },
-      },
-    },
-  });
-
-  /* ---------- Gráfico: top hashtags ---------- */
-  const hashtags = stats.top_hashtags || [];
-  if (hashtagChart) hashtagChart.destroy();
-
-  if (hashtags.length === 0) {
-    hashtagChart = new Chart(document.getElementById("hashtagChart"), {
-      type: "bar",
-      data: {
-        labels: ["Sin hashtags en estos posts"],
-        datasets: [{ label: "Frecuencia", data: [0], backgroundColor: "#ccc" }],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        indexAxis: "y",
-        plugins: { legend: { display: false } },
-        scales: { x: { beginAtZero: true, ticks: { precision: 0 } } },
-      },
-    });
+  /* ---------- KPI: día más activo ---------- */
+  let bestDay = null;
+  for (const c of cells) {
+    if (!bestDay || c.count > bestDay.count) bestDay = c;
+  }
+  if (bestDay && bestDay.count > 0) {
+    document.getElementById("kpi-day").textContent =
+      `${bestDay.date.getUTCDate()}/${bestDay.date.getUTCMonth() + 1}`;
+    document.getElementById("kpi-day-count").textContent =
+      `${bestDay.count} post${bestDay.count === 1 ? "" : "s"}`;
   } else {
-    hashtagChart = new Chart(document.getElementById("hashtagChart"), {
-      type: "bar",
-      data: {
-        labels: hashtags.map((h) => "#" + h[0]),
-        datasets: [
-          {
-            label: "Frecuencia",
-            data: hashtags.map((h) => h[1]),
-            backgroundColor: "#6c5ce7",
-            borderRadius: 4,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        indexAxis: "y",
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { beginAtZero: true, ticks: { precision: 0 } },
-        },
-      },
-    });
+    document.getElementById("kpi-day").textContent = "—";
+    document.getElementById("kpi-day-count").textContent = "sin datos";
   }
 
-  /* ---------- Gráfico: tipo de contenido ---------- */
-  if (mediaChart) mediaChart.destroy();
-  mediaChart = new Chart(document.getElementById("mediaChart"), {
-    type: "doughnut",
-    data: {
-      labels: ["Con media", "Solo texto"],
-      datasets: [
-        {
-          data: [mediaSplit.media, mediaSplit.text],
-          backgroundColor: ["#1da1f2", "#aab8c2"],
-          borderWidth: 2,
-          borderColor: "#fff",
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { position: "bottom" },
-        tooltip: {
-          callbacks: {
-            label: (ctx) => {
-              const total = mediaSplit.media + mediaSplit.text || 1;
-              const pct = ((ctx.parsed / total) * 100).toFixed(1);
-              return `${ctx.label}: ${ctx.parsed} (${pct}%)`;
-            },
-          },
-        },
-      },
-    },
+  /* ---------- Hours strip ---------- */
+  const hourCounts = new Array(24).fill(0);
+  for (const t of tweets) {
+    if (!t.created_at) continue;
+    hourCounts[new Date(t.created_at).getUTCHours()]++;
+  }
+  const maxHour = Math.max(...hourCounts, 1);
+
+  const hourBars = hourCounts
+    .map((c, h) => {
+      const pct = (c / maxHour) * 100;
+      const tip = `${String(h).padStart(2, "0")}:00 UTC · ${c} post${c === 1 ? "" : "s"}`;
+      return `<div class="hour-col" title="${tip}">
+        <div class="hour-fill" style="height:${Math.max(3, pct)}%"></div>
+      </div>`;
+    })
+    .join("");
+
+  const tickMarks = [0, 6, 12, 18, 23];
+  const hourTicks = hourCounts
+    .map((_, h) => `<span>${tickMarks.includes(h) ? h : ""}</span>`)
+    .join("");
+
+  document.getElementById("hours-container").innerHTML = `
+    <div class="hours-bars">${hourBars}</div>
+    <div class="hours-ticks">${hourTicks}</div>
+  `;
+
+  /* ---------- KPI: hora más activa ---------- */
+  let bestH = 0, bestHC = 0;
+  hourCounts.forEach((c, h) => {
+    if (c > bestHC) { bestHC = c; bestH = h; }
   });
+  document.getElementById("kpi-hour").textContent =
+    bestHC > 0 ? `${String(bestH).padStart(2, "0")}:00` : "—";
+
+  /* ---------- Weekday ---------- */
+  const weekdayCounts = [0, 0, 0, 0, 0, 0, 0];
+  for (const t of tweets) {
+    if (!t.created_at) continue;
+    weekdayCounts[(new Date(t.created_at).getUTCDay() + 6) % 7]++;
+  }
+  const maxWd = Math.max(...weekdayCounts, 1);
+  const dayNames = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+  document.getElementById("weekday-bars").innerHTML = weekdayCounts
+    .map((c, i) => {
+      const pct = (c / maxWd) * 100;
+      return `<div class="wd-row">
+        <span class="wd-label">${dayNames[i]}</span>
+        <div class="wd-bar-wrap"><div class="wd-bar" style="width:${pct}%"></div></div>
+        <span class="wd-value">${c}</span>
+      </div>`;
+    })
+    .join("");
+
+  /* ---------- Media split ---------- */
+  const total = tweets.length || 1;
+  const mediaCount = tweets.filter((t) => t.has_media).length;
+  const mediaPct = (mediaCount / total) * 100;
+  const textCount = total - mediaCount;
+  const textPct = 100 - mediaPct;
+
+  document.getElementById("media-split").innerHTML = `
+    <div class="media-row">
+      <div class="media-head">
+        <strong>🖼️ Con media</strong>
+        <span>${mediaCount} · ${mediaPct.toFixed(0)}%</span>
+      </div>
+      <div class="media-bar-wrap">
+        <div class="media-bar media-bar-media" style="width:${mediaPct}%"></div>
+      </div>
+    </div>
+    <div class="media-row">
+      <div class="media-head">
+        <strong>📝 Solo texto</strong>
+        <span>${textCount} · ${textPct.toFixed(0)}%</span>
+      </div>
+      <div class="media-bar-wrap">
+        <div class="media-bar media-bar-text" style="width:${textPct}%"></div>
+      </div>
+    </div>
+  `;
+
+  /* ---------- Hashtags ---------- */
+  const hashtags = stats.top_hashtags || [];
+  const hc = document.getElementById("hashtags-cloud");
+  if (hashtags.length === 0) {
+    hc.innerHTML = `<p class="empty">Sin hashtags en estos posts</p>`;
+  } else {
+    const max = hashtags[0][1] || 1;
+    hc.innerHTML = hashtags
+      .map(([tag, count]) => {
+        const weight = 0.85 + (count / max) * 0.75;
+        return `<span class="hashtag-pill" style="font-size:${weight.toFixed(2)}rem">#${escapeHtml(tag)}<em>${count}</em></span>`;
+      })
+      .join("");
+  }
 
   /* ---------- Últimos 5 posts ---------- */
   const container = document.getElementById("tweets-container");
@@ -386,22 +268,18 @@ function render(data) {
     .map((t) => {
       const meta = [];
       meta.push(
-        `<span>📅 ${
-          t.created_at ? new Date(t.created_at).toLocaleString("es-ES") : ""
-        }</span>`
+        `<span>📅 ${t.created_at ? new Date(t.created_at).toLocaleString("es-ES") : ""}</span>`
       );
-      if (t.has_media) meta.push(`<span>🖼️ con media</span>`);
+      if (t.has_media) meta.push(`<span>🖼️ media</span>`);
       if (t.link) {
         meta.push(
-          `<a href="${t.link}" target="_blank" rel="noopener">Ver en X ↗</a>`
+          `<a href="${escapeHtml(t.link)}" target="_blank" rel="noopener">Ver en X ↗</a>`
         );
       }
-      return `
-        <div class="tweet-card">
-          <p class="tweet-text">${escapeHtml(t.text || "(sin texto)")}</p>
-          <div class="tweet-meta">${meta.join("")}</div>
-        </div>
-      `;
+      return `<article class="tweet-card">
+        <p class="tweet-text">${escapeHtml(t.text || "(sin texto)")}</p>
+        <div class="tweet-meta">${meta.join("")}</div>
+      </article>`;
     })
     .join("");
 }
@@ -411,14 +289,11 @@ function render(data) {
  * ------------------------------------------------------------------ */
 document.getElementById("search-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const raw = document.getElementById("username-input").value;
-  const handle = sanitizeHandle(raw);
-
+  const handle = sanitizeHandle(document.getElementById("username-input").value);
   if (!handle) {
     setStatus("Introduce un nombre de usuario válido.", true);
     return;
   }
-
   document.getElementById("username-input").value = handle;
   history.replaceState(null, "", "?u=" + encodeURIComponent(handle));
   search(handle);
@@ -426,10 +301,9 @@ document.getElementById("search-form").addEventListener("submit", (e) => {
 
 window.addEventListener("DOMContentLoaded", () => {
   const params = new URLSearchParams(location.search);
-  const fromUrl = params.get("u");
-  const last = localStorage.getItem("x-activity:last-handle");
-  const initial = sanitizeHandle(fromUrl || last || "");
-
+  const initial = sanitizeHandle(
+    params.get("u") || localStorage.getItem("x-activity:last-handle") || ""
+  );
   if (initial) {
     document.getElementById("username-input").value = initial;
     search(initial);
