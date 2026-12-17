@@ -4,10 +4,13 @@
 const WORKER_URL = "https://x-analyzer-proxy.rainelestrada87.workers.dev";
 
 /* ------------------------------------------------------------------
- *  Estado de los gráficos (para destruirlos antes de redibujar)
+ *  Estado de los gráficos
  * ------------------------------------------------------------------ */
-let timelineChart = null;
+let dailyChart = null;
+let weekdayChart = null;
+let hourChart = null;
 let hashtagChart = null;
+let mediaChart = null;
 
 /* ------------------------------------------------------------------
  *  Utilidades
@@ -52,10 +55,7 @@ async function search(handle) {
     const data = await res.json().catch(() => null);
 
     if (!res.ok || !data) {
-      const msg =
-        data?.message ||
-        data?.error ||
-        `HTTP ${res.status}`;
+      const msg = data?.message || data?.error || `HTTP ${res.status}`;
       throw new Error(msg);
     }
 
@@ -66,17 +66,78 @@ async function search(handle) {
     }
 
     render(data);
-    setStatus(`Mostrando ${data.tweets.length} tweets recientes.`);
+    setStatus(`Mostrando actividad de ${data.tweets.length} posts.`);
     localStorage.setItem("x-activity:last-handle", handle);
   } catch (err) {
     console.error(err);
-    setStatus(
-      "Error: " + (err.message || "no se pudo obtener la información."),
-      true
-    );
+    setStatus("Error: " + (err.message || "no se pudo obtener la información."), true);
   } finally {
     btn.disabled = false;
   }
+}
+
+/* ------------------------------------------------------------------
+ *  Cálculo de series para las gráficas
+ * ------------------------------------------------------------------ */
+
+function buildDailySeries(tweets, daysBack = 30) {
+  const dailyMap = new Map();
+  for (const t of tweets) {
+    if (!t.created_at) continue;
+    const day = t.created_at.slice(0, 10); // UTC
+    dailyMap.set(day, (dailyMap.get(day) || 0) + 1);
+  }
+
+  const maxTs = tweets.reduce((m, t) => Math.max(m, t.timestamp || 0), 0);
+  if (!maxTs) return { labels: [], data: [] };
+
+  const endDate = new Date(maxTs);
+  const labels = [];
+  const data = [];
+
+  for (let i = daysBack - 1; i >= 0; i--) {
+    const d = new Date(endDate.getTime() - i * 24 * 60 * 60 * 1000);
+    const key = d.toISOString().slice(0, 10);
+    labels.push(`${d.getUTCDate()}/${d.getUTCMonth() + 1}`);
+    data.push(dailyMap.get(key) || 0);
+  }
+
+  return { labels, data };
+}
+
+function buildWeekdaySeries(tweets) {
+  const counts = [0, 0, 0, 0, 0, 0, 0];
+  for (const t of tweets) {
+    if (!t.created_at) continue;
+    const d = new Date(t.created_at);
+    const idx = (d.getUTCDay() + 6) % 7; // 0=Lunes … 6=Domingo
+    counts[idx]++;
+  }
+  return {
+    labels: ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"],
+    data: counts,
+  };
+}
+
+function buildHourSeries(tweets) {
+  const counts = new Array(24).fill(0);
+  for (const t of tweets) {
+    if (!t.created_at) continue;
+    counts[new Date(t.created_at).getUTCHours()]++;
+  }
+  return {
+    labels: Array.from({ length: 24 }, (_, i) => `${i}`),
+    data: counts,
+  };
+}
+
+function buildMediaSplit(tweets) {
+  let media = 0, text = 0;
+  for (const t of tweets) {
+    if (t.has_media) media++;
+    else text++;
+  }
+  return { media, text };
 }
 
 /* ------------------------------------------------------------------
@@ -87,173 +148,254 @@ function render(data) {
 
   const { stats, tweets, source, user } = data;
 
-  // Aviso de fuente
+  /* ---------- Aviso de fuente ---------- */
   const sourceEl = document.getElementById("source-info");
-  if (source === "nitter" || !stats.has_engagement_data) {
-    sourceEl.textContent =
-      "⚠️ Datos obtenidos desde Nitter (respaldo). Likes, retweets y engagement no están disponibles; el resto de estadísticas sí.";
+  const info = [];
+  if (source === "nitter") {
+    info.push("⚠️ Datos obtenidos desde Nitter (respaldo)");
+  } else if (source === "fxtwitter") {
+    info.push("Fuente: FxTwitter API");
   } else {
-    const who = user?.screen_name ? `@${user.screen_name}` : data.username;
-    sourceEl.textContent = `Fuente: FxTwitter API · perfil ${who}`;
+    info.push("Fuente: " + source);
   }
+  if (user?.screen_name) {
+    info.push(`@${user.screen_name}`);
+    if (user.followers > 0) {
+      info.push(`${user.followers.toLocaleString("es-ES")} seguidores`);
+    }
+  }
+  sourceEl.textContent = info.join(" · ");
 
-  // Tarjetas
+  /* ---------- Series ---------- */
+  const daily = buildDailySeries(tweets, 30);
+  const weekday = buildWeekdaySeries(tweets);
+  const hour = buildHourSeries(tweets);
+  const mediaSplit = buildMediaSplit(tweets);
+
+  /* ---------- Tarjetas ---------- */
   document.getElementById("total-tweets").textContent =
     formatNumber(stats.total_tweets);
-
-  document.getElementById("avg-likes").textContent =
-    stats.has_engagement_data ? formatNumber(stats.avg_likes) : "—";
-
-  document.getElementById("avg-retweets").textContent =
-    stats.has_engagement_data ? formatNumber(stats.avg_retweets) : "—";
-
-  document.getElementById("engagement-rate").textContent =
-    stats.has_engagement_data && stats.engagement_rate !== null
-      ? stats.engagement_rate + "%"
-      : "—";
 
   document.getElementById("posting-freq").textContent =
     stats.posting_frequency_per_day !== null
       ? stats.posting_frequency_per_day + " / día"
       : "—";
 
-  document.getElementById("followers").textContent =
-    stats.followers > 0 ? formatNumber(stats.followers) : "—";
+  let maxDay = 0, maxDayIdx = -1;
+  daily.data.forEach((v, i) => {
+    if (v > maxDay) { maxDay = v; maxDayIdx = i; }
+  });
+  document.getElementById("most-active-day").textContent =
+    maxDayIdx >= 0 && maxDay > 0 ? daily.labels[maxDayIdx] : "—";
 
-  /* ---------- Gráfico de evolución ---------- */
-  const ordered = [...tweets].reverse();
-  const labels = ordered.map((t) =>
-    t.created_at ? new Date(t.created_at).toLocaleDateString("es-ES") : ""
-  );
-  const likesData = ordered.map((t) => t.likes || 0);
-  const retweetsData = ordered.map((t) => t.retweets || 0);
+  let maxHour = 0, maxHourIdx = -1;
+  hour.data.forEach((v, i) => {
+    if (v > maxHour) { maxHour = v; maxHourIdx = i; }
+  });
+  document.getElementById("most-active-hour").textContent =
+    maxHourIdx >= 0 && maxHour > 0
+      ? `${String(maxHourIdx).padStart(2, "0")}:00`
+      : "—";
 
-  if (timelineChart) timelineChart.destroy();
-  timelineChart = new Chart(
-    document.getElementById("timelineChart"),
-    {
-      type: "line",
+  /* ---------- Gráfico: posts por día ---------- */
+  if (dailyChart) dailyChart.destroy();
+  dailyChart = new Chart(document.getElementById("dailyChart"), {
+    type: "bar",
+    data: {
+      labels: daily.labels,
+      datasets: [
+        {
+          label: "Posts",
+          data: daily.data,
+          backgroundColor: "#1da1f2",
+          borderRadius: 4,
+          maxBarThickness: 18,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: (items) => `Día ${items[0].label}`,
+            label: (ctx) => `${ctx.parsed.y} post${ctx.parsed.y === 1 ? "" : "s"}`,
+          },
+        },
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: { precision: 0 },
+          title: { display: true, text: "Posts" },
+        },
+        x: {
+          ticks: { maxTicksLimit: 10, maxRotation: 0, autoSkip: true },
+        },
+      },
+    },
+  });
+
+  /* ---------- Gráfico: día de la semana ---------- */
+  if (weekdayChart) weekdayChart.destroy();
+  weekdayChart = new Chart(document.getElementById("weekdayChart"), {
+    type: "bar",
+    data: {
+      labels: weekday.labels,
+      datasets: [
+        {
+          label: "Posts",
+          data: weekday.data,
+          backgroundColor: "#17bf63",
+          borderRadius: 4,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: { precision: 0 },
+          title: { display: true, text: "Posts" },
+        },
+      },
+    },
+  });
+
+  /* ---------- Gráfico: hora del día ---------- */
+  if (hourChart) hourChart.destroy();
+  hourChart = new Chart(document.getElementById("hourChart"), {
+    type: "bar",
+    data: {
+      labels: hour.labels,
+      datasets: [
+        {
+          label: "Posts",
+          data: hour.data,
+          backgroundColor: "#f45d22",
+          borderRadius: 3,
+          maxBarThickness: 14,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: { precision: 0 },
+          title: { display: true, text: "Posts" },
+        },
+        x: {
+          ticks: { maxTicksLimit: 12, maxRotation: 0, autoSkip: true },
+          title: { display: true, text: "Hora (UTC)" },
+        },
+      },
+    },
+  });
+
+  /* ---------- Gráfico: top hashtags ---------- */
+  const hashtags = stats.top_hashtags || [];
+  if (hashtagChart) hashtagChart.destroy();
+
+  if (hashtags.length === 0) {
+    hashtagChart = new Chart(document.getElementById("hashtagChart"), {
+      type: "bar",
       data: {
-        labels,
+        labels: ["Sin hashtags en estos posts"],
+        datasets: [{ label: "Frecuencia", data: [0], backgroundColor: "#ccc" }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: "y",
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } } },
+      },
+    });
+  } else {
+    hashtagChart = new Chart(document.getElementById("hashtagChart"), {
+      type: "bar",
+      data: {
+        labels: hashtags.map((h) => "#" + h[0]),
         datasets: [
           {
-            label: "Likes",
-            data: likesData,
-            borderColor: "#1da1f2",
-            backgroundColor: "rgba(29,161,242,0.1)",
-            tension: 0.2,
-            fill: false,
-          },
-          {
-            label: "Retweets",
-            data: retweetsData,
-            borderColor: "#17bf63",
-            backgroundColor: "rgba(23,191,99,0.1)",
-            tension: 0.2,
-            fill: false,
+            label: "Frecuencia",
+            data: hashtags.map((h) => h[1]),
+            backgroundColor: "#6c5ce7",
+            borderRadius: 4,
           },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        interaction: { mode: "index", intersect: false },
-        plugins: {
-          legend: { position: "top" },
-          tooltip: {
-            callbacks: {
-              label: (ctx) =>
-                `${ctx.dataset.label}: ${formatNumber(ctx.parsed.y)}`,
-            },
-          },
-        },
+        indexAxis: "y",
+        plugins: { legend: { display: false } },
         scales: {
-          y: {
-            beginAtZero: true,
-            ticks: {
-              callback: (v) => formatNumber(v),
+          x: { beginAtZero: true, ticks: { precision: 0 } },
+        },
+      },
+    });
+  }
+
+  /* ---------- Gráfico: tipo de contenido ---------- */
+  if (mediaChart) mediaChart.destroy();
+  mediaChart = new Chart(document.getElementById("mediaChart"), {
+    type: "doughnut",
+    data: {
+      labels: ["Con media", "Solo texto"],
+      datasets: [
+        {
+          data: [mediaSplit.media, mediaSplit.text],
+          backgroundColor: ["#1da1f2", "#aab8c2"],
+          borderWidth: 2,
+          borderColor: "#fff",
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom" },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const total = mediaSplit.media + mediaSplit.text || 1;
+              const pct = ((ctx.parsed / total) * 100).toFixed(1);
+              return `${ctx.label}: ${ctx.parsed} (${pct}%)`;
             },
           },
         },
       },
-    }
-  );
+    },
+  });
 
-  /* ---------- Gráfico de hashtags ---------- */
-  const hashtags = stats.top_hashtags || [];
-  if (hashtagChart) hashtagChart.destroy();
-
-  if (hashtags.length === 0) {
-    // No hay hashtags: dibujamos un gráfico vacío con mensaje
-    hashtagChart = new Chart(
-      document.getElementById("hashtagChart"),
-      {
-        type: "bar",
-        data: {
-          labels: ["Sin hashtags en estos tweets"],
-          datasets: [{ label: "Frecuencia", data: [0], backgroundColor: "#ccc" }],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          indexAxis: "y",
-          plugins: { legend: { display: false } },
-        },
-      }
-    );
-  } else {
-    hashtagChart = new Chart(
-      document.getElementById("hashtagChart"),
-      {
-        type: "bar",
-        data: {
-          labels: hashtags.map((h) => "#" + h[0]),
-          datasets: [
-            {
-              label: "Frecuencia",
-              data: hashtags.map((h) => h[1]),
-              backgroundColor: "#f45d22",
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          indexAxis: "y",
-          plugins: { legend: { display: false } },
-        },
-      }
-    );
-  }
-
-  /* ---------- Lista de tweets ---------- */
+  /* ---------- Últimos 5 posts ---------- */
   const container = document.getElementById("tweets-container");
   container.innerHTML = tweets
-    .slice(0, 30)
+    .slice(0, 5)
     .map((t) => {
-      const likes = stats.has_engagement_data ? t.likes || 0 : null;
-      const retweets = stats.has_engagement_data ? t.retweets || 0 : null;
-      const replies = stats.has_engagement_data ? t.replies || 0 : null;
-      const quotes = stats.has_engagement_data ? t.quotes || 0 : null;
-
       const meta = [];
-      if (likes !== null) meta.push(`<span>❤️ ${formatNumber(likes)}</span>`);
-      if (retweets !== null) meta.push(`<span>🔁 ${formatNumber(retweets)}</span>`);
-      if (replies !== null) meta.push(`<span>💬 ${formatNumber(replies)}</span>`);
-      if (quotes !== null && quotes > 0) meta.push(`<span>❝ ${formatNumber(quotes)}</span>`);
-
       meta.push(
         `<span>📅 ${
           t.created_at ? new Date(t.created_at).toLocaleString("es-ES") : ""
         }</span>`
       );
-
+      if (t.has_media) meta.push(`<span>🖼️ con media</span>`);
       if (t.link) {
         meta.push(
           `<a href="${t.link}" target="_blank" rel="noopener">Ver en X ↗</a>`
         );
       }
-
       return `
         <div class="tweet-card">
           <p class="tweet-text">${escapeHtml(t.text || "(sin texto)")}</p>
