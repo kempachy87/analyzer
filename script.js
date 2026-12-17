@@ -9,7 +9,7 @@ const MONTH_NAMES = [
 ];
 
 /* ------------------------------------------------------------------
- *  Utilidades 
+ *  Utilidades
  * ------------------------------------------------------------------ */
 function escapeHtml(texto) {
   return String(texto).replace(/[&<>"']/g, (c) => ({
@@ -67,14 +67,13 @@ async function search(handle) {
 /* ------------------------------------------------------------------
  *  Cálculo: posts por día del mes de referencia
  * ------------------------------------------------------------------ */
-
 function getMonthData(tweets) {
   const maxTs = tweets.reduce((m, t) => Math.max(m, t.timestamp || 0), 0);
   if (!maxTs) return null;
 
   const ref = new Date(maxTs);
   const year = ref.getUTCFullYear();
-  const month = ref.getUTCMonth(); // 0-11
+  const month = ref.getUTCMonth();
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 
   const dayCounts = new Map();
@@ -93,13 +92,6 @@ function getMonthData(tweets) {
   }
 
   return { year, month, monthName: MONTH_NAMES[month], days, daysInMonth };
-}
-
-function shouldShowDay(day, daysInMonth) {
-  if (day === 1) return true;
-  if (day === daysInMonth) return true;
-  if (day % 5 === 0 && day < daysInMonth - 1) return true;
-  return false;
 }
 
 /* ------------------------------------------------------------------
@@ -150,38 +142,35 @@ function render(data) {
 
   if (!monthData) {
     monthTitle.textContent = "Posts por día";
-    monthContainer.innerHTML = `<p class="empty">Sin datos de fechas</p>`;
+    monthContainer.innerHTML = `<p class="month-empty">Sin datos de fechas</p>`;
     document.getElementById("kpi-day").textContent = "—";
     document.getElementById("kpi-day-count").textContent = "sin datos";
   } else {
     monthTitle.textContent = `Posts por día · ${monthData.monthName} ${monthData.year}`;
+    const activeDays = monthData.days.filter((d) => d.count > 0);
 
-    const maxCount = Math.max(...monthData.days.map((d) => d.count), 1);
+    if (activeDays.length === 0) {
+      monthContainer.innerHTML = `<p class="month-empty">Sin publicaciones en ${monthData.monthName} ${monthData.year}</p>`;
+    } else {
+      const maxCount = Math.max(...activeDays.map((d) => d.count), 1);
+      const cols = activeDays
+        .map((d) => {
+          const pct = (d.count / maxCount) * 100;
+          const tip = `${d.day} de ${monthData.monthName} · ${d.count} post${d.count === 1 ? "" : "s"}`;
+          return `<div class="month-col" title="${tip}">
+            <div class="month-bar-wrap">
+              <div class="month-fill" style="height:${Math.max(8, pct)}%">
+                <span class="month-value">${d.count}</span>
+              </div>
+            </div>
+            <span class="month-label">${d.day}</span>
+          </div>`;
+        })
+        .join("");
+      monthContainer.innerHTML = `<div class="month-chart">${cols}</div>`;
+    }
 
-    const barsHtml = monthData.days
-      .map((d) => {
-        const pct = (d.count / maxCount) * 100;
-        const tip = `${d.day} de ${monthData.monthName} · ${d.count} post${d.count === 1 ? "" : "s"}`;
-        return `<div class="month-col ${d.count === 0 ? "empty" : ""}" title="${tip}">
-          <div class="month-fill" style="height:${Math.max(3, pct)}%"></div>
-        </div>`;
-      })
-      .join("");
-
-    const ticksHtml = monthData.days
-      .map((d) => {
-        const show = shouldShowDay(d.day, monthData.daysInMonth);
-        return `<span>${show ? d.day : ""}</span>`;
-      })
-      .join("");
-
-    monthContainer.style.setProperty("--days", monthData.daysInMonth);
-    monthContainer.innerHTML = `
-      <div class="month-bars">${barsHtml}</div>
-      <div class="month-ticks">${ticksHtml}</div>
-    `;
-
-    /* ---------- KPI: día más activo (del mes) ---------- */
+    /* KPI: día más activo (del mes) */
     let mostActive = { day: 0, count: 0 };
     for (const d of monthData.days) {
       if (d.count > mostActive.count) mostActive = d;
