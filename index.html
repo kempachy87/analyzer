@@ -3,82 +3,136 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Actividad reciente en X</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <title>Dashboard · Actividad en X</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>Actividad reciente en X</h1>
-    <p>Introduce un usuario para ver su actividad y contenido reciente</p>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-icon">📊</span>
+        <div>
+          <h1>Actividad en X</h1>
+          <p>Dashboard de actividad y contenido</p>
+        </div>
+      </div>
+      <form id="search-form" class="search-form">
+        <span class="at">@</span>
+        <input type="text" id="username-input" placeholder="usuario"
+               autocomplete="off" spellcheck="false" required>
+        <button type="submit" id="search-btn">Buscar</button>
+      </form>
+    </div>
   </header>
 
-  <section class="search-panel">
-    <form id="search-form">
-      <span class="at">@</span>
-      <input
-        type="text"
-        id="username-input"
-        placeholder="usuario"
-        autocomplete="off"
-        spellcheck="false"
-        required
-      >
-      <button type="submit" id="search-btn">Buscar</button>
-    </form>
+  <main class="container">
     <p id="status" class="status"></p>
-  </section>
 
-  <section id="results" hidden>
-    <p id="source-info" class="source-info"></p>
+    <section id="results" hidden>
+      <p id="source-info" class="source-info"></p>
 
-    <section class="stats-grid">
-      <div class="stat-card">
-        <h3>Total de posts</h3>
-        <p id="total-tweets">—</p>
-      </div>
-      <div class="stat-card">
-        <h3>Posts / día</h3>
-        <p id="posting-freq">—</p>
-      </div>
-      <div class="stat-card">
-        <h3>Día más activo</h3>
-        <p id="most-active-day">—</p>
-      </div>
-      <div class="stat-card">
-        <h3>Hora más activa (UTC)</h3>
-        <p id="most-active-hour">—</p>
-      </div>
+      <!-- KPI Strip -->
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-icon" id="kpi-avatar">👥</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Seguidores</span>
+            <span class="kpi-value" id="kpi-followers">—</span>
+            <span class="kpi-sub" id="kpi-handle">—</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">📝</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Total posts</span>
+            <span class="kpi-value" id="kpi-total">—</span>
+            <span class="kpi-sub">en la ventana analizada</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">📈</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Posts / día</span>
+            <span class="kpi-value" id="kpi-freq">—</span>
+            <span class="kpi-sub">frecuencia media</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">🔥</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Día más activo</span>
+            <span class="kpi-value" id="kpi-day">—</span>
+            <span class="kpi-sub" id="kpi-day-count">—</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">⏰</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Hora más activa</span>
+            <span class="kpi-value" id="kpi-hour">—</span>
+            <span class="kpi-sub">UTC</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Heatmap -->
+      <section class="widget widget-heatmap">
+        <div class="widget-head">
+          <h3>Actividad · últimos 30 días</h3>
+          <div class="heatmap-legend">
+            <span>Menos</span>
+            <span class="legend-box level-0"></span>
+            <span class="legend-box level-1"></span>
+            <span class="legend-box level-2"></span>
+            <span class="legend-box level-3"></span>
+            <span class="legend-box level-4"></span>
+            <span>Más</span>
+          </div>
+        </div>
+        <div id="heatmap" class="heatmap"></div>
+      </section>
+
+      <!-- Hours strip -->
+      <section class="widget widget-hours">
+        <div class="widget-head">
+          <h3>Distribución por hora del día (UTC)</h3>
+        </div>
+        <div id="hours-container"></div>
+      </section>
+
+      <!-- 3-col row -->
+      <section class="widgets-row">
+        <div class="widget widget-weekday">
+          <div class="widget-head">
+            <h3>Por día de la semana</h3>
+          </div>
+          <div id="weekday-bars" class="weekday-bars"></div>
+        </div>
+
+        <div class="widget widget-media">
+          <div class="widget-head">
+            <h3>Tipo de contenido</h3>
+          </div>
+          <div id="media-split" class="media-split"></div>
+        </div>
+
+        <div class="widget widget-hashtags">
+          <div class="widget-head">
+            <h3>Hashtags más usados</h3>
+          </div>
+          <div id="hashtags-cloud" class="hashtags-cloud"></div>
+        </div>
+      </section>
+
+      <!-- Last 5 posts -->
+      <section class="widget widget-posts">
+        <div class="widget-head">
+          <h3>Últimos 5 posts</h3>
+        </div>
+        <div id="tweets-container"></div>
+      </section>
     </section>
-
-    <section class="charts-grid">
-      <div class="chart-container wide">
-        <h3>Posts por día · últimos 30 días (UTC)</h3>
-        <canvas id="dailyChart"></canvas>
-      </div>
-      <div class="chart-container">
-        <h3>Posts por día de la semana (UTC)</h3>
-        <canvas id="weekdayChart"></canvas>
-      </div>
-      <div class="chart-container">
-        <h3>Posts por hora del día (UTC)</h3>
-        <canvas id="hourChart"></canvas>
-      </div>
-      <div class="chart-container">
-        <h3>Top hashtags</h3>
-        <canvas id="hashtagChart"></canvas>
-      </div>
-      <div class="chart-container">
-        <h3>Tipo de contenido</h3>
-        <canvas id="mediaChart"></canvas>
-      </div>
-    </section>
-
-    <section class="tweets-list">
-      <h2>Últimos 5 posts</h2>
-      <div id="tweets-container"></div>
-    </section>
-  </section>
+  </main>
 
   <script src="script.js"></script>
 </body>
