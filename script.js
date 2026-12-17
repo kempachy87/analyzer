@@ -126,7 +126,7 @@ function render(data) {
     avatarEl.textContent = "👥";
   }
 
-  /* ---------- KPI: otros ---------- */
+  /* ---------- KPIs generales ---------- */
   document.getElementById("kpi-total").textContent =
     formatNumber(stats.total_tweets);
 
@@ -134,6 +134,18 @@ function render(data) {
     stats.posting_frequency_per_day !== null
       ? stats.posting_frequency_per_day + "/día"
       : "—";
+
+  /* ---------- KPIs nuevos: retweets y comentarios ---------- */
+  const retweetsCount = tweets.filter((t) => t.is_retweet).length;
+  const repliesCount = tweets.filter((t) => t.is_reply).length;
+  const originalsCount = tweets.filter(
+    (t) => !t.is_retweet && !t.is_reply
+  ).length;
+
+  document.getElementById("kpi-retweets").textContent =
+    formatNumber(retweetsCount);
+  document.getElementById("kpi-replies").textContent =
+    formatNumber(repliesCount);
 
   /* ---------- Month chart ---------- */
   const monthData = getMonthData(tweets);
@@ -170,7 +182,6 @@ function render(data) {
       monthContainer.innerHTML = `<div class="month-chart">${cols}</div>`;
     }
 
-    /* KPI: día más activo (del mes) */
     let mostActive = { day: 0, count: 0 };
     for (const d of monthData.days) {
       if (d.count > mostActive.count) mostActive = d;
@@ -205,8 +216,43 @@ function render(data) {
     })
     .join("");
 
-  /* ---------- Media split ---------- */
+  /* ---------- Tipo de actividad (nuevo) ---------- */
   const total = tweets.length || 1;
+  const origPct = (originalsCount / total) * 100;
+  const rtPct = (retweetsCount / total) * 100;
+  const repPct = (repliesCount / total) * 100;
+
+  document.getElementById("activity-split").innerHTML = `
+    <div class="media-row">
+      <div class="media-head">
+        <strong>📝 Tweets originales</strong>
+        <span>${originalsCount} · ${origPct.toFixed(0)}%</span>
+      </div>
+      <div class="media-bar-wrap">
+        <div class="media-bar media-bar-media" style="width:${origPct}%"></div>
+      </div>
+    </div>
+    <div class="media-row">
+      <div class="media-head">
+        <strong>🔁 Retweets</strong>
+        <span>${retweetsCount} · ${rtPct.toFixed(0)}%</span>
+      </div>
+      <div class="media-bar-wrap">
+        <div class="media-bar media-bar-rt" style="width:${rtPct}%"></div>
+      </div>
+    </div>
+    <div class="media-row">
+      <div class="media-head">
+        <strong>💬 Comentarios</strong>
+        <span>${repliesCount} · ${repPct.toFixed(0)}%</span>
+      </div>
+      <div class="media-bar-wrap">
+        <div class="media-bar media-bar-reply" style="width:${repPct}%"></div>
+      </div>
+    </div>
+  `;
+
+  /* ---------- Media split ---------- */
   const mediaCount = tweets.filter((t) => t.has_media).length;
   const mediaPct = (mediaCount / total) * 100;
   const textCount = total - mediaCount;
@@ -263,7 +309,17 @@ function render(data) {
           `<a href="${escapeHtml(t.link)}" target="_blank" rel="noopener">Ver en X ↗</a>`
         );
       }
+
+      // Badge si es retweet o reply
+      let badge = "";
+      if (t.is_retweet) {
+        badge = `<span class="tweet-badge rt">🔁 Retweet</span>`;
+      } else if (t.is_reply) {
+        badge = `<span class="tweet-badge reply">💬 Comentario</span>`;
+      }
+
       return `<article class="tweet-card">
+        ${badge}
         <p class="tweet-text">${escapeHtml(t.text || "(sin texto)")}</p>
         <div class="tweet-meta">${meta.join("")}</div>
       </article>`;
