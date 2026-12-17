@@ -9,33 +9,13 @@ body {
   color: #14171a;
 }
 
-header {
-  text-align: center;
-  margin-bottom: 1.5rem;
-}
+header { text-align: center; margin-bottom: 1.5rem; }
+header p { color: #657786; margin: .25rem 0 0; }
 
-header p {
-  color: #657786;
-  margin: .25rem 0 0;
-}
+.search-panel { max-width: 560px; margin: 0 auto 2rem; }
 
-.search-panel {
-  max-width: 560px;
-  margin: 0 auto 2rem;
-}
-
-#search-form {
-  display: flex;
-  gap: .5rem;
-  align-items: center;
-}
-
-#search-form .at {
-  font-size: 1.4rem;
-  color: #657786;
-  font-weight: 600;
-  padding-left: .25rem;
-}
+#search-form { display: flex; gap: .5rem; align-items: center; }
+#search-form .at { font-size: 1.4rem; color: #657786; font-weight: 600; padding-left: .25rem; }
 
 #username-input {
   flex: 1;
@@ -46,10 +26,7 @@ header p {
   outline: none;
   transition: border-color .15s;
 }
-
-#username-input:focus {
-  border-color: #1da1f2;
-}
+#username-input:focus { border-color: #1da1f2; }
 
 #search-btn {
   padding: .75rem 1.5rem;
@@ -62,15 +39,8 @@ header p {
   cursor: pointer;
   transition: background .15s;
 }
-
-#search-btn:hover:not(:disabled) {
-  background: #0d8bd9;
-}
-
-#search-btn:disabled {
-  background: #8ecdf5;
-  cursor: not-allowed;
-}
+#search-btn:hover:not(:disabled) { background: #0d8bd9; }
+#search-btn:disabled { background: #8ecdf5; cursor: not-allowed; }
 
 .status {
   text-align: center;
@@ -79,9 +49,13 @@ header p {
   min-height: 1.5em;
   margin: .75rem 0 0;
 }
+.status.error { color: #e0245e; }
 
-.status.error {
-  color: #e0245e;
+.source-info {
+  text-align: center;
+  font-size: .85rem;
+  color: #657786;
+  margin: 0 0 1rem;
 }
 
 .stats-grid {
@@ -107,11 +81,7 @@ header p {
   letter-spacing: .03em;
 }
 
-.stat-card p {
-  font-size: 1.5rem;
-  font-weight: bold;
-  margin: 0;
-}
+.stat-card p { font-size: 1.5rem; font-weight: bold; margin: 0; }
 
 .charts {
   display: grid;
@@ -128,15 +98,9 @@ header p {
   height: 320px;
 }
 
-.chart-container h3 {
-  margin: 0 0 .5rem;
-  font-size: .95rem;
-  color: #14171a;
-}
+.chart-container h3 { margin: 0 0 .5rem; font-size: .95rem; color: #14171a; }
 
-.tweets-list h2 {
-  margin-top: 2rem;
-}
+.tweets-list h2 { margin-top: 2rem; }
 
 .tweet-card {
   background: white;
@@ -146,11 +110,7 @@ header p {
   box-shadow: 0 1px 4px rgba(0, 0, 0, .06);
 }
 
-.tweet-text {
-  margin: 0 0 .5rem;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-}
+.tweet-text { margin: 0 0 .5rem; white-space: pre-wrap; word-wrap: break-word; }
 
 .tweet-meta {
   font-size: .85rem;
@@ -161,10 +121,6 @@ header p {
 }
 
 @media (max-width: 700px) {
-  .charts {
-    grid-template-columns: 1fr;
-  }
-  .chart-container {
-    height: 260px;
-  }
+  .charts { grid-template-columns: 1fr; }
+  .chart-container { height: 260px; }
 }
