@@ -22,7 +22,7 @@ body {
   line-height: 1.4;
 }
 
-/* ---------- Topbar ---------- */
+/* ---------- Topbar ----------    */
 .topbar {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
