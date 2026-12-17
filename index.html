@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard · Actividad en X</title>
-  <link rel="stylesheet" href="style.css?v=20261217">
+  <link rel="stylesheet" href="style.css?v=20261218">
 </head>
 <body>
   <header class="topbar">
@@ -65,6 +65,22 @@
             <span class="kpi-sub" id="kpi-day-count">—</span>
           </div>
         </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">🔁</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Retweets</span>
+            <span class="kpi-value" id="kpi-retweets">—</span>
+            <span class="kpi-sub">realizados</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">💬</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Comentarios</span>
+            <span class="kpi-value" id="kpi-replies">—</span>
+            <span class="kpi-sub">realizados</span>
+          </div>
+        </div>
       </section>
 
       <!-- Month chart -->
@@ -75,13 +91,20 @@
         <div id="month-container" class="month-container"></div>
       </section>
 
-      <!-- 3-col row -->
+      <!-- 2x2 widgets row -->
       <section class="widgets-row">
         <div class="widget widget-weekday">
           <div class="widget-head">
             <h3>Por día de la semana</h3>
           </div>
           <div id="weekday-bars" class="weekday-bars"></div>
+        </div>
+
+        <div class="widget widget-activity">
+          <div class="widget-head">
+            <h3>Tipo de actividad</h3>
+          </div>
+          <div id="activity-split" class="media-split"></div>
         </div>
 
         <div class="widget widget-media">
@@ -109,6 +132,6 @@
     </section>
   </main>
 
-  <script src="script.js?v=20261217"></script>
+  <script src="script.js?v=20261218"></script>
 </body>
 </html>
