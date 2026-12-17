@@ -9,7 +9,7 @@ const MONTH_NAMES = [
 ];
 
 /* ------------------------------------------------------------------
- *  Utilidades
+ *  Utilidades 
  * ------------------------------------------------------------------ */
 function escapeHtml(texto) {
   return String(texto).replace(/[&<>"']/g, (c) => ({
