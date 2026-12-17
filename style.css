@@ -192,39 +192,76 @@ body {
 /* ---------- Month chart ---------- */
 .month-container { min-width: 0; }
 
-.month-bars {
-  display: grid;
-  grid-template-columns: repeat(var(--days, 31), 1fr);
-  gap: 2px;
-  height: 140px;
-  align-items: end;
-}
-.month-col {
-  height: 100%;
+.month-chart {
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
+  justify-content: center;
+  gap: 10px;
+  height: 210px;
+  padding: 28px 8px 0 8px;
+  overflow-x: auto;
+}
+
+.month-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  width: 44px;
   cursor: pointer;
 }
+
+.month-bar-wrap {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+}
+
 .month-fill {
+  position: relative;
   width: 100%;
   background: linear-gradient(180deg, var(--primary) 0%, var(--primary-dark) 100%);
-  border-radius: 3px 3px 0 0;
-  min-height: 3px;
+  border-radius: 6px 6px 0 0;
+  min-height: 6px;
   transition: opacity .15s;
 }
-.month-col:hover .month-fill { opacity: .75; }
-.month-col.empty .month-fill {
-  background: #ebedf0;
-  min-height: 2px;
+
+.month-col:hover .month-fill { opacity: .8; }
+
+.month-value {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 5px;
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--primary-dark);
+  line-height: 1;
+  white-space: nowrap;
 }
-.month-ticks {
-  display: grid;
-  grid-template-columns: repeat(var(--days, 31), 1fr);
-  gap: 2px;
-  margin-top: 4px;
-  font-size: .65rem;
+
+.month-label {
+  font-size: .72rem;
+  font-weight: 600;
   color: var(--muted);
+  margin-top: 6px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.month-col:hover .month-label { color: var(--text); }
+
+.month-empty {
   text-align: center;
+  color: var(--muted);
+  font-style: italic;
+  font-size: .85rem;
+  margin: 0;
+  padding: 1.5rem 0;
 }
 
 /* ---------- Widgets row ---------- */
@@ -358,6 +395,8 @@ body {
   .kpi-value { font-size: 1.1rem; }
   .topbar-inner { padding: .75rem 1rem; }
   .search-form { max-width: none; width: 100%; }
-  .month-bars { height: 100px; gap: 1px; }
-  .month-ticks { gap: 1px; font-size: .55rem; }
+  .month-chart { height: 170px; gap: 6px; padding: 24px 4px 0 4px; }
+  .month-col { width: 34px; }
+  .month-value { font-size: .7rem; }
+  .month-label { font-size: .65rem; }
 }
