@@ -10,7 +10,7 @@
 <body>
   <header>
     <h1>Actividad reciente en X</h1>
-    <p>Introduce un usuario para ver sus estadísticas recientes</p>
+    <p>Introduce un usuario para ver su actividad y contenido reciente</p>
   </header>
 
   <section class="search-panel">
@@ -34,44 +34,48 @@
 
     <section class="stats-grid">
       <div class="stat-card">
-        <h3>Total de tweets</h3>
+        <h3>Total de posts</h3>
         <p id="total-tweets">—</p>
       </div>
       <div class="stat-card">
-        <h3>Media de likes</h3>
-        <p id="avg-likes">—</p>
-      </div>
-      <div class="stat-card">
-        <h3>Media de retweets</h3>
-        <p id="avg-retweets">—</p>
-      </div>
-      <div class="stat-card">
-        <h3>Engagement rate</h3>
-        <p id="engagement-rate">—</p>
-      </div>
-      <div class="stat-card">
-        <h3>Frecuencia diaria</h3>
+        <h3>Posts / día</h3>
         <p id="posting-freq">—</p>
       </div>
       <div class="stat-card">
-        <h3>Seguidores</h3>
-        <p id="followers">—</p>
+        <h3>Día más activo</h3>
+        <p id="most-active-day">—</p>
+      </div>
+      <div class="stat-card">
+        <h3>Hora más activa (UTC)</h3>
+        <p id="most-active-hour">—</p>
       </div>
     </section>
 
-    <section class="charts">
+    <section class="charts-grid">
+      <div class="chart-container wide">
+        <h3>Posts por día · últimos 30 días (UTC)</h3>
+        <canvas id="dailyChart"></canvas>
+      </div>
       <div class="chart-container">
-        <h3>Evolución de likes y retweets</h3>
-        <canvas id="timelineChart"></canvas>
+        <h3>Posts por día de la semana (UTC)</h3>
+        <canvas id="weekdayChart"></canvas>
+      </div>
+      <div class="chart-container">
+        <h3>Posts por hora del día (UTC)</h3>
+        <canvas id="hourChart"></canvas>
       </div>
       <div class="chart-container">
         <h3>Top hashtags</h3>
         <canvas id="hashtagChart"></canvas>
       </div>
+      <div class="chart-container">
+        <h3>Tipo de contenido</h3>
+        <canvas id="mediaChart"></canvas>
+      </div>
     </section>
 
     <section class="tweets-list">
-      <h2>Últimos tweets</h2>
+      <h2>Últimos 5 posts</h2>
       <div id="tweets-container"></div>
     </section>
   </section>
