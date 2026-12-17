@@ -9,6 +9,9 @@
   --primary: #1da1f2;
   --primary-dark: #0d8bd9;
   --success: #17bf63;
+  --success-dark: #0f9e4d;
+  --warning: #ff8c1a;
+  --warning-dark: #e67300;
   --danger: #e0245e;
 }
 
@@ -40,11 +43,7 @@ body {
   gap: 1rem;
   flex-wrap: wrap;
 }
-.brand {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-}
+.brand { display: flex; align-items: center; gap: .75rem; }
 .brand-icon { font-size: 1.75rem; }
 .brand h1 { font-size: 1.1rem; margin: 0; line-height: 1.2; }
 .brand p { font-size: .75rem; color: var(--muted); margin: 0; }
@@ -110,10 +109,10 @@ body {
   text-align: center;
 }
 
-/* ---------- KPI cards ---------- */
+/* ---------- KPI cards (ahora 6) ---------- */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: .75rem;
   margin-bottom: .75rem;
 }
@@ -201,7 +200,6 @@ body {
   padding: 28px 8px 0 8px;
   overflow-x: auto;
 }
-
 .month-col {
   display: flex;
   flex-direction: column;
@@ -211,7 +209,6 @@ body {
   width: 44px;
   cursor: pointer;
 }
-
 .month-bar-wrap {
   width: 100%;
   flex: 1;
@@ -219,7 +216,6 @@ body {
   display: flex;
   align-items: flex-end;
 }
-
 .month-fill {
   position: relative;
   width: 100%;
@@ -228,9 +224,7 @@ body {
   min-height: 6px;
   transition: opacity .15s;
 }
-
 .month-col:hover .month-fill { opacity: .8; }
-
 .month-value {
   position: absolute;
   bottom: 100%;
@@ -243,7 +237,6 @@ body {
   line-height: 1;
   white-space: nowrap;
 }
-
 .month-label {
   font-size: .72rem;
   font-weight: 600;
@@ -252,7 +245,6 @@ body {
   line-height: 1;
   white-space: nowrap;
 }
-
 .month-col:hover .month-label { color: var(--text); }
 
 .month-empty {
@@ -264,10 +256,10 @@ body {
   padding: 1.5rem 0;
 }
 
-/* ---------- Widgets row ---------- */
+/* ---------- Widgets row (2x2) ---------- */
 .widgets-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: .75rem;
   margin-bottom: .75rem;
 }
@@ -291,13 +283,13 @@ body {
 }
 .wd-bar {
   height: 100%;
-  background: linear-gradient(90deg, var(--success) 0%, #0f9e4d 100%);
+  background: linear-gradient(90deg, var(--success) 0%, var(--success-dark) 100%);
   border-radius: 4px;
   transition: width .4s ease;
 }
 .wd-value { font-weight: 700; text-align: right; font-size: .8rem; }
 
-/* ---------- Media split ---------- */
+/* ---------- Media / activity split ---------- */
 .media-split { display: flex; flex-direction: column; gap: .75rem; }
 .media-row { display: flex; flex-direction: column; gap: .35rem; }
 .media-head {
@@ -321,6 +313,8 @@ body {
 }
 .media-bar-media { background: linear-gradient(90deg, var(--primary) 0%, var(--primary-dark) 100%); }
 .media-bar-text  { background: linear-gradient(90deg, #aab8c2 0%, #8899a6 100%); }
+.media-bar-rt    { background: linear-gradient(90deg, var(--success) 0%, var(--success-dark) 100%); }
+.media-bar-reply { background: linear-gradient(90deg, var(--warning) 0%, var(--warning-dark) 100%); }
 
 /* ---------- Hashtags cloud ---------- */
 .hashtags-cloud { display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -363,6 +357,19 @@ body {
   flex-direction: column;
   gap: .5rem;
 }
+.tweet-badge {
+  display: inline-block;
+  font-size: .68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  padding: .15rem .5rem;
+  border-radius: 999px;
+  margin-bottom: .25rem;
+  align-self: flex-start;
+}
+.tweet-badge.rt    { background: #e6f9ee; color: var(--success-dark); }
+.tweet-badge.reply { background: #fff1e0; color: var(--warning-dark); }
 .tweet-text {
   margin: 0;
   white-space: pre-wrap;
