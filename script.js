@@ -4,7 +4,7 @@
 const WORKER_URL = "https://x-analyzer-proxy.rainelestrada87.workers.dev";
 
 /* ------------------------------------------------------------------
- *  Utilidades
+ *  Utilidades 
  * ------------------------------------------------------------------ */
 function escapeHtml(texto) {
   return String(texto).replace(/[&<>"']/g, (c) => ({
