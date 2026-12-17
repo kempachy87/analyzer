@@ -65,39 +65,14 @@
             <span class="kpi-sub" id="kpi-day-count">—</span>
           </div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-icon">⏰</div>
-          <div class="kpi-body">
-            <span class="kpi-label">Hora más activa</span>
-            <span class="kpi-value" id="kpi-hour">—</span>
-            <span class="kpi-sub">UTC</span>
-          </div>
-        </div>
       </section>
 
-      <!-- Heatmap -->
-      <section class="widget widget-heatmap">
+      <!-- Month chart -->
+      <section class="widget widget-month">
         <div class="widget-head">
-          <h3>Actividad · últimos 30 días</h3>
-          <div class="heatmap-legend">
-            <span>Menos</span>
-            <span class="legend-box level-0"></span>
-            <span class="legend-box level-1"></span>
-            <span class="legend-box level-2"></span>
-            <span class="legend-box level-3"></span>
-            <span class="legend-box level-4"></span>
-            <span>Más</span>
-          </div>
+          <h3 id="month-title">Posts por día</h3>
         </div>
-        <div id="heatmap" class="heatmap"></div>
-      </section>
-
-      <!-- Hours strip -->
-      <section class="widget widget-hours">
-        <div class="widget-head">
-          <h3>Distribución por hora del día (UTC)</h3>
-        </div>
-        <div id="hours-container"></div>
+        <div id="month-container" class="month-container"></div>
       </section>
 
       <!-- 3-col row -->
